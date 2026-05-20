@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Gem Tool</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <main class="panel">
+      <header class="header">
+        <div>
+          <h1>Gem Tool</h1>
+          <p id="status">Reading current tab...</p>
+        </div>
+        <button id="refresh" class="icon-button" title="Refresh" type="button">↻</button>
+      </header>
+
+      <section class="command-palette">
+        <div class="command-label-row">
+          <label for="commandInput">Command</label>
+          <div class="command-toggle">
+            <span class="shortcut-hint">Ctrl/⌘ K</span>
+            <button id="showCommands" class="text-button" title="Toggle all commands (Ctrl+K)" type="button">All Commands</button>
+          </div>
+        </div>
+        <input id="commandInput" autocomplete="off" autofocus placeholder="Type s or /shop_id">
+        <div id="commandList" class="command-list" role="listbox"></div>
+      </section>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>
