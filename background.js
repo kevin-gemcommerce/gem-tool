@@ -1,16 +1,16 @@
 const SHOP_ID_HEADER = "x-gemx-shop-id";
 const AUTHORIZATION_HEADER = "authorization";
 const HEADER_CONTEXT_PREFIX = "headerContextByTab:";
-const LATEST_HEADER_CONTEXT_KEY = "latestHeaderContext";
-const MAX_FALLBACK_HEADER_AGE_MS = 30 * 60 * 1000;
 
 const tabShopContext = new Map();
 const latestHeadersByTab = new Map();
-let latestHeaderContext = null;
 
 chrome.webRequest.onBeforeSendHeaders.addListener(
   (details) => {
     if (!details.requestHeaders) return;
+    // Headers must be attributable to a tab. A request with no tab (tabId < 0)
+    // would otherwise leak across tabs and surface the wrong shop in the popup.
+    if (details.tabId < 0) return;
 
     const headers = getHeaders(details.requestHeaders);
 
@@ -30,18 +30,10 @@ chrome.webRequest.onBeforeSendHeaders.addListener(
       updatedAt: Date.now(),
     };
 
-    latestHeaderContext = headerContext;
-
-    const updates = {
-      [LATEST_HEADER_CONTEXT_KEY]: headerContext,
-    };
-
-    if (details.tabId >= 0) {
-      latestHeadersByTab.set(details.tabId, headerContext);
-      updates[getHeaderContextKey(details.tabId)] = headerContext;
-    }
-
-    chrome.storage.session.set(updates);
+    latestHeadersByTab.set(details.tabId, headerContext);
+    chrome.storage.session.set({
+      [getHeaderContextKey(details.tabId)]: headerContext,
+    });
   },
   { urls: ["https://api-dev.gemcommerce.xyz/*", "https://api.gemcommerce.xyz/*"] },
   ["requestHeaders", "extraHeaders"],
@@ -93,26 +85,14 @@ async function getLatestHeaders(tabId) {
   const tabHeaders = latestHeadersByTab.get(tabId);
   if (tabHeaders) return tabHeaders;
 
-  const stored = await chrome.storage.session.get([
-    getHeaderContextKey(tabId),
-    LATEST_HEADER_CONTEXT_KEY,
-  ]);
+  const stored = await chrome.storage.session.get(getHeaderContextKey(tabId));
   const storedTabHeaders = stored[getHeaderContextKey(tabId)];
   if (storedTabHeaders) {
     latestHeadersByTab.set(tabId, storedTabHeaders);
     return storedTabHeaders;
   }
 
-  const fallbackHeaders = latestHeaderContext || stored[LATEST_HEADER_CONTEXT_KEY];
-  if (isFreshHeaderContext(fallbackHeaders)) {
-    return fallbackHeaders;
-  }
-
   return null;
-}
-
-function isFreshHeaderContext(context) {
-  return Boolean(context?.updatedAt && Date.now() - context.updatedAt <= MAX_FALLBACK_HEADER_AGE_MS);
 }
 
 function getHeaderContextKey(tabId) {
